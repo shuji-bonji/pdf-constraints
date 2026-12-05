@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.3] - 2026-12-05
+
+Dependency update only: **normativepdf 0.9.1 → 0.10.0** and **@normativepdf/recover 0.1.3 → 0.2.0**.
+The library API, the CLI, the exit codes and the tables are unchanged.
+
+### Changed
+
+- **normativepdf 0.10.0.** It adds a byte source (`ByteSource`: `length` and a synchronous
+  `read(start, end)`) that `parsePdf`, `PdfDocument` and the xref readers accept in place of a
+  `Uint8Array`. This package still passes a `Uint8Array`, so what it reads is unchanged.
+- **@normativepdf/recover 0.2.0**, which carries the same normativepdf 0.10.0. `openDocument`
+  now tries the trailing `startxref` first and gathers every section only when the chain stops.
+  Both are pinned exactly, so with recover left at 0.1.3 a consumer would have installed
+  normativepdf 0.9.1 under recover next to 0.10.0. `npm ls normativepdf` now shows a single,
+  deduped 0.10.0.
+
+### Acceptance
+
+- Golden A/B (`scripts/golden.mjs`, the four fixed sets, 2,934 specimens, same `dist/`, only the
+  two dependencies swapped): **0 differences** — no pass → fail, no readable → unreadable, no
+  missing row, no attributable difference.
+- The CI list (`check:engines`, `check`, `typecheck`, `typecheck:tests`, `validate:tables`,
+  `build`, `test`) passes on Node 22 and Node 20; 46 tests pass.
+
 ## [0.7.2] - 2026-11-03
 
 Dependency update only: **normativepdf 0.9.0 → 0.9.1** and **@normativepdf/recover 0.1.2 → 0.1.3**.
