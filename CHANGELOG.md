@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.7.4] - proposed
+
+Proposed version: 0.7.4 (the maintainer decides; `package.json` still says 0.7.3).
+Dependency update only: **normativepdf 0.10.0 → 0.12.0** and **@normativepdf/recover 0.2.0 → 0.2.1**.
+The library API, the CLI, the exit codes and the tables are unchanged.
+
+### Changed
+
+- **normativepdf 0.12.0.** Between 0.10.0 and 0.12.0 normativepdf changed the document editor
+  (0.10.1), the serializer (0.10.2) and added number trees, name trees and the structural parent
+  tree under `struct/` (0.11.0, 0.12.0). This package calls none of them yet; the update makes
+  `readNumberTree` / `readParentTree` available for the parent-tree constraints planned in
+  pdf-verify-mcp#44.
+- **@normativepdf/recover 0.2.1**, which carries the same normativepdf 0.12.0. Its API and
+  behaviour are unchanged. Both are pinned exactly, so with recover left at 0.2.0 a consumer
+  would have installed normativepdf 0.10.0 under recover next to 0.12.0. `npm ls normativepdf`
+  shows a single, deduped 0.12.0.
+
+### Acceptance
+
+- Golden A/B (`scripts/golden.mjs`, three sets: `fixtures`, veraPDF-corpus, pdf20examples;
+  2,930 specimens, only the two dependencies swapped): **0 differences** — no pass → fail, no
+  readable → unreadable, no missing row, no attributable difference. The fourth set used for
+  0.7.3 (`_wout`, 4 files of writer output) was not at hand and was not measured.
+- The CI list (`check:engines`, `check`, `typecheck`, `typecheck:tests`, `validate:tables`,
+  `build`, `test`) passes on Node 22.23.5; 46 tests pass. Node 20 was not run locally (CI runs it).
+
 ## [0.7.3] - 2026-12-05
 
 Dependency update only: **normativepdf 0.9.1 → 0.10.0** and **@normativepdf/recover 0.1.3 → 0.2.0**.
