@@ -22,7 +22,14 @@ import {
   textOf,
   tryGet,
 } from '@normativepdf/recover';
-import { type CosDict, type CosRef, dictGet, type PdfDocument, readPageTree } from 'normativepdf';
+import {
+  type CosDict,
+  type CosRef,
+  dictGet,
+  inheritedFieldAttribute,
+  type PdfDocument,
+  readPageTree,
+} from 'normativepdf';
 import type { Facts, Subject } from '../types.js';
 
 /**
@@ -146,6 +153,61 @@ async function apHasNormalAppearance(doc: PdfDocument, ap: CosDict): Promise<boo
   return n.value !== null && (n.value.kind === 'stream' || n.value.kind === 'dict');
 }
 
+/** Table 229 のフラグのビット 17（Pushbutton）。プッシュボタンは状態を持たない */
+const PUSHBUTTON_FLAG = 1 << 16;
+
+interface ButtonState {
+  /** チェックボックス・ラジオボタンのウィジェットか（null=フィールドの木が読めない） */
+  isStatefulButton: boolean | null;
+  /** `/AS` がフィールドの `/V` に合うか（null=比べられない） */
+  asMatchesValue: boolean | null;
+}
+
+/**
+ * ウィジェットの `/AS` とフィールドの `/V`（§12.7.5.2.3 R-12.7.5.2.3-5、§12.7.5.2.4
+ * R-12.7.5.2.4-3）。`/FT`・`/Ff`・`/V` は継承できる（Table 226）ので、normativepdf の
+ * `inheritedFieldAttribute` で `/Parent` を上に辿って引く。
+ *
+ * 🔴 「`/AS` は `/V` と等しい」とは書かない。§12.7.5.2.4 の例では、選ばれていない
+ * ラジオボタンの `/AS` は `/Off` で、親の `/V`（選ばれた方の状態の名前）とは違う。
+ * そこで、ウィジェットの `/N` に `/V` と同じ名前の状態があれば `/AS` はその名前、
+ * 無ければ `Off`、と読む。`/V` が無いときは既定値の `Off`（pdf-verify-mcp#48 の
+ * 2026-12-13 のコメント）。
+ */
+async function buttonState(
+  doc: PdfDocument,
+  dict: CosDict,
+  subtype: string | null,
+  normal: CosDict | null,
+): Promise<ButtonState> {
+  const none = { isStatefulButton: false, asMatchesValue: null };
+  if (subtype !== 'Widget') return none;
+  const ft = await inheritedFieldAttribute(doc, dict, 'FT');
+  const ff = await inheritedFieldAttribute(doc, dict, 'Ff');
+  const v = await inheritedFieldAttribute(doc, dict, 'V');
+  if (ft.stops.length > 0 || ff.stops.length > 0 || v.stops.length > 0) {
+    return { isStatefulButton: null, asMatchesValue: null };
+  }
+  const type = ft.value === undefined ? null : nameOf(await resolved(doc, ft.value));
+  if (type !== 'Btn') return none;
+  const flags = ff.value === undefined ? null : await resolved(doc, ff.value);
+  const flagValue = flags !== null && flags.kind === 'integer' ? flags.value : 0;
+  if ((flagValue & PUSHBUTTON_FLAG) !== 0) return none;
+
+  const as = nameOf(await resolved(doc, dictGet(dict, 'AS')));
+  // /AS が無い形は CT-ANNOT-4 が見る。/N がサブ辞書でなければ状態の名前が分からない
+  if (as === null || normal === null) return { isStatefulButton: true, asMatchesValue: null };
+  let value = 'Off';
+  if (v.value !== undefined) {
+    const named = nameOf(await resolved(doc, v.value));
+    // /V が名前でない（R-12.7.5.2.3-4 に反する）ときは比べない
+    if (named === null) return { isStatefulButton: true, asMatchesValue: null };
+    value = named;
+  }
+  const expected = value !== 'Off' && normal.entries.has(value) ? value : 'Off';
+  return { isStatefulButton: true, asMatchesValue: as === expected };
+}
+
 interface PageAnnots {
   pageIndex: number;
   /** Annots に並んでいた参照（直接オブジェクトなら null） */
@@ -228,6 +290,9 @@ export async function extractAnnotationFacts(doc: PdfDocument, given: Facts): Pr
       const quadPointsWellFormed =
         quadPoints !== null && quadPoints.length > 0 && quadPoints.length % 8 === 0;
 
+      const normal = ap === null ? null : asDict(await resolved(doc, dictGet(ap, 'N')));
+      const button = await buttonState(doc, dict, subtype, normal);
+
       const facts: Facts = {
         'annot.subtype': subtype,
         'annot.hasSubtype': subtype !== null,
@@ -245,6 +310,8 @@ export async function extractAnnotationFacts(doc: PdfDocument, given: Facts): Pr
         'annot.ap.hasN': ap !== null ? await apHasNormalAppearance(doc, ap) : null,
         'annot.hasAS': has(dict, 'AS'),
         'annot.isApExemptSubtype': subtype !== null && AP_EXEMPT_SUBTYPES.has(subtype),
+        'annot.button.isStateful': button.isStatefulButton,
+        'annot.button.asMatchesValue': button.asMatchesValue,
 
         'annot.isMarkup': subtype !== null && MARKUP_SUBTYPES.has(subtype),
         'annot.isTextMarkup': subtype !== null && TEXT_MARKUP_SUBTYPES.has(subtype),

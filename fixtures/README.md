@@ -39,8 +39,8 @@ dc:title の同期は条文の義務ではない）。
 |---|---|---|
 | `bad-annot-0.9.1.pdf` | `@shuji-bonji/pdf-writer-mcp@0.9.1` の `create_text_pdf` → `add_annotation` × 3（text は `contents` に `\n` を含める / highlight / square） | CT-ANNOT-3 が 3 件・CT-ANNOT-5 が 1 件・CT-ANNOT-9 が 1 件（violations 5） |
 | `good-annot-0.16.0.pdf` | 同 v0.16.0 で同じ入力 | **CT-ANNOT-9 の 1 件のみ**（AP と CR は是正済み） |
-| `synthetic-annot-good.pdf` | `scripts/gen-annotation-specimens.mjs`（pdf-lib で直接組む） | 違反なし。かつ **16 制約すべてが 1 回以上 `pass` を通る** |
-| `synthetic-annot-bad.pdf` | 同スクリプト。CT-ANNOT-3 以外の 15 制約を 1 件ずつ故意に破る | 15 制約が発火（violations 18） |
+| `synthetic-annot-good.pdf` | `scripts/gen-annotation-specimens.mjs`（pdf-lib で直接組む） | 違反なし。かつ **17 制約すべてが 1 回以上 `pass` を通る** |
+| `synthetic-annot-bad.pdf` | 同スクリプト。CT-ANNOT-3 以外の 16 制約を 1 件ずつ故意に破る | 16 制約が発火（violations 19） |
 
 **good 側で `pass` を数えているのが要点。** 制約が全部 `not_applicable` でも violations は 0 になるので、
 「緑になった」だけでは規則が働いたことにならない。特に **CT-ANNOT-9 は合成検体で `pass` する**

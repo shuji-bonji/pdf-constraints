@@ -27,6 +27,8 @@
     "annot.hasAP": "/AP が辞書として存在するか",
     "annot.ap.hasSubdictionary": "/AP の値（N / R / D）のいずれかが外観ストリームではなく『状態名 → ストリーム』の辞書か | null=AP なし",
     "annot.ap.hasN": "/AP の /N が外観ストリームか外観サブ辞書として解決できるか（Table 170 N）| null=AP なし、または /N の参照が読めない",
+    "annot.button.isStateful": "/Subtype が Widget で、/Parent を辿って引いた /FT が Btn、/Ff のビット 17（Pushbutton）が 0 か（Table 226・229）| null=/Parent を辿れなかった（normativepdf inheritedFieldAttribute の stops）",
+    "annot.button.asMatchesValue": "/AS が、フィールドの /V（継承を含む。無ければ既定の Off）に合うか。ウィジェットの /N に /V と同じ名前の状態があれば /AS はその名前、無ければ Off を期待する（§12.7.5.2.4 の例で、選ばれていないラジオボタンの /AS は Off）| null=ボタンでない・/AS が無い・/N がサブ辞書でない・/V が名前でない",
     "annot.hasAS": "/AS キーが存在するか",
     "annot.isApExemptSubtype": "/Subtype が Popup / Projection / Link のいずれか（Table 166 AP 例外②）",
     "annot.isMarkup": "markup 注釈か（§12.5.6.2 本文の列挙: Text/FreeText/Line/Square/Circle/Polygon/PolyLine/Highlight/Underline/Squiggly/StrikeOut/Stamp/Caret/Ink/FileAttachment/Sound/Projection）",
@@ -369,6 +371,27 @@
         }
       ],
       "notMapped": "/N が外観サブ辞書のとき、/AS が指す状態がその中にあるかは写像しなかった（pdf-verify-mcp#48 の側で扱う）"
+    },
+    {
+      "id": "CT-ANNOT-17",
+      "title": "チェックボックス・ラジオボタンのウィジェットの /AS は、フィールドの /V に合うこと",
+      "clauses": ["R-12.7.5.2.3-5", "R-12.7.5.2.4-3"],
+      "source": { "spec": "pdf20", "section": "12.7.5.2.3" },
+      "level": "shall",
+      "appliesTo": "annotation",
+      "when": [
+        { "fact": "annot.button.isStateful", "op": "eq", "value": true },
+        { "fact": "annot.button.asMatchesValue", "op": "exists", "value": true }
+      ],
+      "assert": [
+        {
+          "fact": "annot.button.asMatchesValue",
+          "op": "eq",
+          "value": true,
+          "onFail": "ウィジェットの /AS が、フィールドの /V に合わない。/V の値は /AS の値でもなければならず、食い違うときは /AS で外観が選ばれるので、値を読むプログラムと画面を見る人とで、同じ文書の内容が違って見える"
+        }
+      ],
+      "notMapped": "/AS の名前が /N の外観サブ辞書に無いことは写像しなかった。オフの外観は任意（R-12.7.5.2.3-3）で /AS /Off に Off の外観が無い形は許され、Off 以外の名前を禁じる shall も見つからない。RadiosInUnison（R-12.7.5.2.3-11）と NoToggleToOff（R-12.7.5.2.4-2）は、フィールドの全ウィジェットを見ないと判定できないので入れていない"
     }
   ]
 }

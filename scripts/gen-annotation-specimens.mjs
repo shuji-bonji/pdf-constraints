@@ -31,6 +31,16 @@ function appearanceStream(context, [w, h]) {
   );
 }
 
+/** ボタンの外観辞書: /N に「入」の状態と Off の 2 つ（§12.7.5.2.3） */
+function buttonStates(context, on) {
+  return context.obj({
+    N: context.obj({
+      [on]: appearanceStream(context, [20, 20]),
+      Off: appearanceStream(context, [20, 20]),
+    }),
+  });
+}
+
 function annot(context, entries) {
   return context.register(context.obj({ Type: 'Annot', ...entries }));
 }
@@ -144,6 +154,41 @@ async function build(kind) {
         A: context.obj({ S: 'Rendition' }),
         P: page2.ref,
         NM: PDFHexString.fromText('b1'),
+      }),
+    );
+
+    // 11. ラジオボタン（CT-ANNOT-17）。/V は親のフィールドにだけある（Table 226 の継承）。
+    // 選ばれた方の /AS は /V と同じ名前、選ばれていない方は Off（§12.7.5.2.4 の例の形）
+    const radio = context.nextRef();
+    for (const [state, as, y] of [
+      ['a', 'a', 600],
+      ['b', 'Off', 570],
+    ]) {
+      refs2.push(
+        annot(context, {
+          Subtype: 'Widget',
+          Rect: [72, y, 92, y + 20],
+          Parent: radio,
+          AP: buttonStates(context, state),
+          AS: as,
+        }),
+      );
+    }
+    context.assign(
+      radio,
+      context.obj({ FT: 'Btn', Ff: 1 << 15, T: PDFHexString.fromText('r'), V: 'a', Kids: refs2.slice(-2) }),
+    );
+
+    // 12. チェックボックス（フィールドとウィジェットが 1 つの辞書）。/V と /AS が同じ
+    refs2.push(
+      annot(context, {
+        Subtype: 'Widget',
+        Rect: [72, 540, 92, 560],
+        FT: 'Btn',
+        T: PDFHexString.fromText('c'),
+        V: 'Yes',
+        AP: buttonStates(context, 'Yes'),
+        AS: 'Yes',
       }),
     );
   } else {
@@ -281,6 +326,22 @@ async function build(kind) {
         IRT: targetRef,
         RT: 'Group',
       }),
+    );
+
+    // CT-ANNOT-17: 親のチェックボックスの /V は Yes、ウィジェットの /AS は Off
+    const checkbox = context.nextRef();
+    refs2.push(
+      annot(context, {
+        Subtype: 'Widget',
+        Rect: [72, 600, 92, 620],
+        Parent: checkbox,
+        AP: buttonStates(context, 'Yes'),
+        AS: 'Off',
+      }),
+    );
+    context.assign(
+      checkbox,
+      context.obj({ FT: 'Btn', T: PDFHexString.fromText('c'), V: 'Yes', Kids: refs2.slice(-1) }),
     );
   }
 

@@ -2,6 +2,49 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **normativepdf 0.12.0 → 0.14.0 and @normativepdf/recover 0.2.1 → 0.2.2.** recover 0.2.2 carries
+  the same normativepdf 0.14.0; with recover left at 0.2.1, two copies are installed and the
+  types of `PdfDocument` do not match. The golden over 2,932 specimens shows 0 differences from
+  the swap alone.
+
+### Added
+
+- **CT-ANNOT-17: a check box or radio button widget's `/AS` matches the field's `/V`**
+  (ISO 32000-2 §12.7.5.2.3 R-12.7.5.2.3-5, §12.7.5.2.4 R-12.7.5.2.4-3; pdf-verify-mcp#48).
+  - It applies to widgets whose `/FT` is `Btn` with the Pushbutton flag (Table 229 bit 17)
+    clear. `/FT`, `/Ff` and `/V` are read up `/Parent` with normativepdf's
+    `inheritedFieldAttribute` (Table 226), so a `/V` held only by the parent field counts.
+  - It is not "`/AS` equals `/V`": in the example of §12.7.5.2.4 the radio button that is not
+    selected has `/AS /Off` while the parent's `/V` names the other one. So `/AS` is expected to
+    be `/V` when the widget's `/N` has a state of that name, and `Off` otherwise. A field without
+    `/V` takes the default `Off` (§12.7.5.2.4).
+  - New facts `annot.button.isStateful` and `annot.button.asMatchesValue`. They are `null` when
+    the walk up `/Parent` stopped (unreadable, cycle, depth); `asMatchesValue` is also `null` when
+    `/AS` is absent (CT-ANNOT-4's case), `/N` is not a subdictionary or `/V` is not a name.
+- **What it now detects:** a field whose value says one thing while the widget shows another
+  (for example `/V /Yes` with `/AS /Off`). veraPDF does not report this (pdf-verify-mcp#48,
+  2026-12-13: no rule fired on such a file under 1b, 2b, 4, ua1 or ua2).
+- **What it still does not detect:** an `/AS` naming a state that `/N` does not have (an absent
+  `Off` appearance is allowed, R-12.7.5.2.3-3, and no clause forbids the rest); `RadiosInUnison`
+  and `NoToggleToOff` (R-12.7.5.2.3-11, R-12.7.5.2.4-2), which need every widget of a field.
+
+### Acceptance
+
+- Golden A/B for CT-ANNOT-17 (2,932 specimens, both sides on normativepdf 0.14.0): 473 new rows
+  (6 pass, 461 not_applicable, 2 needs_external_fact, 4 fail); no other row changes.
+- The 3 failures outside the synthetic specimens are radio button fields with no `/V` (default
+  `Off`) whose first widget has its on state in `/AS`: veraPDF-corpus
+  `PDF_UA-1/7.18 Annotations/7.18.1 General/7.18.1-t03-fail-d`, `7.18.1-t03-pass-e` and
+  `PDF_A-4/6.4 Interactive forms/6.4.1 General/veraPDF test suite 6-4-1-t01-pass-b`. Their pass or
+  fail names other rules; under R-12.7.5.2.4-3 the parent's `V` (Off) is not that widget's `AS`.
+- `synthetic-annot-good` gains a radio button field (two widgets, `/V` on the parent only) and a
+  check box; `synthetic-annot-bad` gains a check box whose parent has `/V /Yes` and whose widget
+  has `/AS /Off`.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

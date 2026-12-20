@@ -177,14 +177,14 @@ describe('annotation — writer の AP 義務 / CR 正規化の是正前後（§
     expect(quad.filter((r) => r.status === 'pass')).toHaveLength(1);
   });
 
-  it('故意に壊した検体では 15 制約が 1 件ずつ以上発火する', async () => {
+  it('故意に壊した検体では 16 制約が 1 件ずつ以上発火する', async () => {
     const report = await checkFile(fixture('synthetic-annot-bad'), options);
     const failed = new Set(
       report.results.filter((r) => r.status === 'fail').map((r) => r.constraint),
     );
 
     // CT-ANNOT-3（AP 義務）だけは実装由来の検体（bad-annot-0.9.1）が担う
-    for (const n of [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
+    for (const n of [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]) {
       expect(failed).toContain(`CT-ANNOT-${n}`);
     }
     expect(failed).not.toContain('CT-ANNOT-3');
@@ -197,6 +197,27 @@ describe('annotation — writer の AP 義務 / CR 正規化の是正前後（§
     // /AP の有無しか見ない CT-ANNOT-3 では拾えない形。fail は故意に作った 1 件だけ
     expect(hasN.filter((r) => r.status === 'fail')).toHaveLength(1);
     expect(hasN.filter((r) => r.status === 'pass').length).toBeGreaterThan(0);
+  });
+
+  it('ラジオボタンの選ばれていないウィジェットの /AS /Off は、親の /V と違っても CT-ANNOT-17 を通る', async () => {
+    const report = await checkFile(fixture('synthetic-annot-good'), options);
+    const button = report.results.filter((r) => r.constraint === 'CT-ANNOT-17');
+
+    // ラジオボタン 2 つ（/AS a と /AS Off、/V は親の a）とチェックボックス 1 つ。
+    // 「/AS は /V と等しい」と読むと、§12.7.5.2.4 の例と同じ形の Off の方が落ちる
+    expect(button.filter((r) => r.status === 'pass').map((r) => r.target)).toEqual([
+      'page 2 #1 /Widget',
+      'page 2 #2 /Widget',
+      'page 2 #3 /Widget',
+    ]);
+  });
+
+  it('親のチェックボックスの /V が Yes で、ウィジェットの /AS が Off なら CT-ANNOT-17 で落ちる', async () => {
+    const report = await checkFile(fixture('synthetic-annot-bad'), options);
+    const button = report.results.filter((r) => r.constraint === 'CT-ANNOT-17');
+    expect(button.filter((r) => r.status === 'fail').map((r) => r.target)).toEqual([
+      'page 2 #2 /Widget',
+    ]);
   });
 
   it('ページを跨いだ参照と /NM 重複は、注釈単体ではなくページ全体から判定する', async () => {
