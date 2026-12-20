@@ -20,6 +20,7 @@ import {
   refKey,
   resolved,
   textOf,
+  tryGet,
 } from '@normativepdf/recover';
 import { type CosDict, type CosRef, dictGet, type PdfDocument, readPageTree } from 'normativepdf';
 import type { Facts, Subject } from '../types.js';
@@ -135,6 +136,16 @@ async function apHasSubdictionary(doc: PdfDocument, ap: CosDict): Promise<boolea
   return false;
 }
 
+/**
+ * `/AP` の `/N` が外観ストリームか外観サブ辞書か（Table 170 N は Required）。
+ * 参照が読めなかったときは `null`（無いとは言えないので false に倒さない）
+ */
+async function apHasNormalAppearance(doc: PdfDocument, ap: CosDict): Promise<boolean | null> {
+  const n = await tryGet(doc, ap, 'N');
+  if (n.unreadable) return null;
+  return n.value !== null && (n.value.kind === 'stream' || n.value.kind === 'dict');
+}
+
 interface PageAnnots {
   pageIndex: number;
   /** Annots に並んでいた参照（直接オブジェクトなら null） */
@@ -230,6 +241,8 @@ export async function extractAnnotationFacts(doc: PdfDocument, given: Facts): Pr
 
         'annot.hasAP': ap !== null,
         'annot.ap.hasSubdictionary': ap !== null ? await apHasSubdictionary(doc, ap) : null,
+        // Table 170 N（Required）: 外観ストリームか外観サブ辞書のどちらか
+        'annot.ap.hasN': ap !== null ? await apHasNormalAppearance(doc, ap) : null,
         'annot.hasAS': has(dict, 'AS'),
         'annot.isApExemptSubtype': subtype !== null && AP_EXEMPT_SUBTYPES.has(subtype),
 

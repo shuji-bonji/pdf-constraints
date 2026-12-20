@@ -26,6 +26,7 @@
     "annot.rect.isDegenerate": "Rect=[x1 y1 x2 y2] で x1==x2 かつ y1==y2（Table 166 AP 例外①。2020 年に『or』から『and』へ改められた側の読み）| null=Rect が読めない",
     "annot.hasAP": "/AP が辞書として存在するか",
     "annot.ap.hasSubdictionary": "/AP の値（N / R / D）のいずれかが外観ストリームではなく『状態名 → ストリーム』の辞書か | null=AP なし",
+    "annot.ap.hasN": "/AP の /N が外観ストリームか外観サブ辞書として解決できるか（Table 170 N）| null=AP なし、または /N の参照が読めない",
     "annot.hasAS": "/AS キーが存在するか",
     "annot.isApExemptSubtype": "/Subtype が Popup / Projection / Link のいずれか（Table 166 AP 例外②）",
     "annot.isMarkup": "markup 注釈か（§12.5.6.2 本文の列挙: Text/FreeText/Line/Square/Circle/Polygon/PolyLine/Highlight/Underline/Squiggly/StrikeOut/Stamp/Caret/Ink/FileAttachment/Sound/Projection）",
@@ -349,6 +350,25 @@
           "onFail": "rendition action に関連付けられた Screen 注釈に /P が無い。条文はこの場合に限り /P を必須としている"
         }
       ]
+    },
+    {
+      "id": "CT-ANNOT-16",
+      "title": "外観辞書 /AP は通常の外観 /N を持つこと",
+      "clauses": ["Table 170:N"],
+      "source": { "spec": "pdf20", "section": "12.5.5", "table": "Table 170", "key": "N" },
+      "level": "required",
+      "appliesTo": "annotation",
+      "when": [{ "fact": "annot.hasAP", "op": "eq", "value": true }],
+      "assert": [
+        {
+          "fact": "annot.ap.hasN",
+          "op": "eq",
+          "value": true,
+          "onFail": "外観辞書 /AP に /N（通常の外観）が外観ストリームか外観サブ辞書として無い。Table 170 は /N を Required とし、/R・/D が無いときの既定値も /N の値としている",
+          "note": "CT-ANNOT-3 は /AP があるかだけを見るので、/R や /D だけを持つ外観辞書はそちらを通ってしまう。この行がそれを拾う"
+        }
+      ],
+      "notMapped": "/N が外観サブ辞書のとき、/AS が指す状態がその中にあるかは写像しなかった（pdf-verify-mcp#48 の側で扱う）"
     }
   ]
 }

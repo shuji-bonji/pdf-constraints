@@ -255,6 +255,15 @@ async function build(kind) {
       }),
     );
 
+    // CT-ANNOT-16: 外観辞書に /N が無い（/R だけ）。/AP はあるので CT-ANNOT-3 は通る
+    refs1.push(
+      annot(context, {
+        Subtype: 'Square',
+        Rect: [320, 160, 448, 180],
+        AP: context.obj({ R: appearanceStream(context, [128, 20]) }),
+      }),
+    );
+
     // CT-ANNOT-12: /IRT の相手が別ページ（page1 の注釈を page2 の注釈が指す）
     const targetRef = annot(context, {
       Subtype: 'Text',

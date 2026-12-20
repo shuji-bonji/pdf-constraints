@@ -177,17 +177,26 @@ describe('annotation — writer の AP 義務 / CR 正規化の是正前後（§
     expect(quad.filter((r) => r.status === 'pass')).toHaveLength(1);
   });
 
-  it('故意に壊した検体では 14 制約が 1 件ずつ以上発火する', async () => {
+  it('故意に壊した検体では 15 制約が 1 件ずつ以上発火する', async () => {
     const report = await checkFile(fixture('synthetic-annot-bad'), options);
     const failed = new Set(
       report.results.filter((r) => r.status === 'fail').map((r) => r.constraint),
     );
 
     // CT-ANNOT-3（AP 義務）だけは実装由来の検体（bad-annot-0.9.1）が担う
-    for (const n of [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
+    for (const n of [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
       expect(failed).toContain(`CT-ANNOT-${n}`);
     }
     expect(failed).not.toContain('CT-ANNOT-3');
+  });
+
+  it('/R だけの外観辞書は CT-ANNOT-3 を通り、CT-ANNOT-16（Table 170 N）で落ちる', async () => {
+    const report = await checkFile(fixture('synthetic-annot-bad'), options);
+    const hasN = report.results.filter((r) => r.constraint === 'CT-ANNOT-16');
+
+    // /AP の有無しか見ない CT-ANNOT-3 では拾えない形。fail は故意に作った 1 件だけ
+    expect(hasN.filter((r) => r.status === 'fail')).toHaveLength(1);
+    expect(hasN.filter((r) => r.status === 'pass').length).toBeGreaterThan(0);
   });
 
   it('ページを跨いだ参照と /NM 重複は、注釈単体ではなくページ全体から判定する', async () => {
