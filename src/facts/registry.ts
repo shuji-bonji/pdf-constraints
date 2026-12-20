@@ -14,6 +14,7 @@ import type { Facts, Scope, Subject } from '../types.js';
 import { extractAnnotationFacts } from './annotation.js';
 import { extractDocumentFacts } from './document.js';
 import { extractEmbeddedFontFacts } from './embedded-font.js';
+import { extractLogicalStructureFacts } from './logical-structure.js';
 
 export type FactExtractor = (doc: PdfDocument, given: Facts) => Promise<Subject[]>;
 
@@ -21,6 +22,7 @@ export const extractors: Record<Scope, FactExtractor> = {
   'embedded-font': extractEmbeddedFontFacts,
   document: async (doc, given) => [await extractDocumentFacts(doc, given)],
   annotation: extractAnnotationFacts,
+  'logical-structure': extractLogicalStructureFacts,
 };
 
 /** テーブル群が要求する scope の分だけ subject を集める */
