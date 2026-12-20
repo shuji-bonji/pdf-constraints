@@ -1,0 +1,129 @@
+{
+  "$schema": "./schema.json",
+  "name": "logical-structure",
+  "version": "1",
+  "description": "ISO 32000-2 §14.7.5.4（構造の親ツリー）→ 機械検査可能条件の写像。第 4 ドメイン。親ツリーに、StructParents・StructParent を持つオブジェクトの鍵があるか、ParentTreeNextKey、同じオブジェクトに両方の鍵が無いか、同じ鍵が両立しない形で使われていないかを見る。veraPDF の PDF/UA 規則は親ツリーの項目が無いことを名指ししない（pdf-verify-mcp#44 の S1000D Issue 4.2 の検体で、項目が 12,895 → 1 になっても違反規則の数は 23 → 22 に減った）。",
+  "sourceSpec": {
+    "spec": "pdf20",
+    "retrievedWith": "pdf-spec-mcp get_requirements / get_tables / get_section",
+    "sections": ["14.7.5.4", "7.9.7"],
+    "specVersionAtMapping": "0.15.0"
+  },
+  "issue": "https://github.com/shuji-bonji/pdf-verify-mcp/issues/44",
+  "newPredicates": [],
+  "scopeFindings": [
+    "scope logical-structure を新しく作った。親ツリーの鍵は文書全体で数えないと判定できない（同じ鍵を持つオブジェクト・ParentTreeNextKey が全部の鍵より大きいか）。subject は文書 1 つ",
+    "検査の対象はページから届くオブジェクトだけにした（ページ → /Annots → ページのリソースの XObject、フォームの中のリソースも）。どのページからも届かないオブジェクトと、注釈の外観ストリームは数えない。S1000D Issue 4.2 では、相互参照表の全オブジェクトの走査が 1.5 秒、ページから辿ると 0.6 秒だった（2026-12-13）",
+    "同じ鍵を複数のオブジェクトが持つことは、§14.7.5.4 と §7.9.7 の文からは違反と言えない（一意であることを直接書いた文が無い）。違反にするのは、内容ストリーム（StructParents、値は配列 R-14.7.5.4-7）と内容項目のオブジェクト（StructParent、値は参照 R-14.7.5.4-6）が同じ鍵を持つときだけにした。1 つの値が両方を満たせないため（2026-12-21 JST、本人の判断）。同じ鍵を持つオブジェクトの全体の数は fact struct.keys.heldByMoreThanOneObject に持たせるが、CheckReport は fail しなかった fact を返さないので、今は利用者に見えない",
+    "親ツリーの値が指す構造要素と、構造木を下向きに辿った結果の突き合わせは、このテーブルに入れていない（pdf-verify-mcp#85 に分けた）"
+  ],
+  "factVocabulary": {
+    "struct.hasStructTreeRoot": "カタログの /StructTreeRoot が辞書として読めたか",
+    "struct.parentTree.reached": "構造木の根の /ParentTree を数の木として読めたか（normativepdf readParentTree の reached）| null=構造木の根なし",
+    "struct.pages.keyNotInParentTree": "StructParents を持つページのうち、その鍵が親ツリーに無いものの数 | null=構造木の根なし",
+    "struct.annotations.keyNotInParentTree": "ページの /Annots にある注釈で StructParent を持つもののうち、その鍵が親ツリーに無いものの数 | null=構造木の根なし",
+    "struct.xobjects.keyNotInParentTree": "ページのリソースから届く XObject（フォームの中のリソースも）の StructParents・StructParent のうち、鍵が親ツリーに無いものの数 | null=構造木の根なし",
+    "struct.holders.withBothEntries": "StructParents と StructParent の両方を持つオブジェクト（ページ・注釈・XObject）の数 | null=構造木の根なし",
+    "struct.parentTree.hasNextKey": "構造木の根に /ParentTreeNextKey があるか（Table 354 では任意）| null=構造木の根なし",
+    "struct.parentTree.nextKeyIsInteger": "/ParentTreeNextKey が整数か | null=無い",
+    "struct.parentTree.nextKeyIsGreaterThanEveryKey": "/ParentTreeNextKey が親ツリーのどの鍵よりも大きいか | null=無い、または整数でない",
+    "struct.keys.heldByMoreThanOneObject": "2 つ以上のオブジェクトが持つ鍵の数（観測。判定には使わない）| null=構造木の根なし",
+    "struct.keys.sharedByContentStreamAndObject": "StructParents を持つ内容ストリーム（ページ・XObject）と、StructParent を持つオブジェクト（注釈・XObject）の両方が持つ鍵の数 | null=構造木の根なし"
+  },
+  "constraints": [
+    {
+      "id": "CT-STRUCT-1",
+      "title": "StructParents・StructParent の鍵は親ツリーにあること",
+      "clauses": ["R-14.7.5.4-3", "R-14.7.5.4-14"],
+      "source": { "spec": "pdf20", "section": "14.7.5.4" },
+      "level": "shall",
+      "appliesTo": "logical-structure",
+      "when": [{ "fact": "struct.hasStructTreeRoot", "op": "eq", "value": true }],
+      "assert": [
+        {
+          "fact": "struct.pages.keyNotInParentTree",
+          "op": "eq",
+          "value": 0,
+          "onFail": "StructParents を持つページのうち、鍵が親ツリーに無いものがある（actual は件数）。親ツリーは、内容項目を含む内容ストリームごとに項目を持たなければならない"
+        },
+        {
+          "fact": "struct.annotations.keyNotInParentTree",
+          "op": "eq",
+          "value": 0,
+          "onFail": "StructParent を持つ注釈のうち、鍵が親ツリーに無いものがある（actual は件数）。親ツリーは、内容項目であるオブジェクトごとに項目を持たなければならない"
+        },
+        {
+          "fact": "struct.xobjects.keyNotInParentTree",
+          "op": "eq",
+          "value": 0,
+          "onFail": "StructParents・StructParent を持つ XObject のうち、鍵が親ツリーに無いものがある（actual は件数）"
+        }
+      ],
+      "notMapped": "どのページからも届かないオブジェクトと、注釈の外観ストリームは数えていない。StructParents を持つ内容ストリームが、実際に内容項目であるマーク付きコンテンツを含むかは、内容ストリームを解析しないと分からないので見ていない（鍵を持つことを『項目が要る』印として読んでいる。R-14.7.5.4-12 の読み）"
+    },
+    {
+      "id": "CT-STRUCT-2",
+      "title": "/ParentTreeNextKey は親ツリーのどの鍵よりも大きい整数であること",
+      "clauses": ["R-14.7.5.4-9"],
+      "source": { "spec": "pdf20", "section": "14.7.5.4", "table": "Table 354", "key": "ParentTreeNextKey" },
+      "level": "shall",
+      "appliesTo": "logical-structure",
+      "when": [
+        { "fact": "struct.hasStructTreeRoot", "op": "eq", "value": true },
+        { "fact": "struct.parentTree.hasNextKey", "op": "eq", "value": true }
+      ],
+      "assert": [
+        {
+          "fact": "struct.parentTree.nextKeyIsInteger",
+          "op": "eq",
+          "value": true,
+          "onFail": "/ParentTreeNextKey が整数でない"
+        },
+        {
+          "fact": "struct.parentTree.nextKeyIsGreaterThanEveryKey",
+          "op": "eq",
+          "value": true,
+          "onFail": "/ParentTreeNextKey が、親ツリーで使われている鍵のどれかより大きくない。次に足す項目の鍵が既存の鍵とぶつかる",
+          "onlyWhen": [{ "fact": "struct.parentTree.nextKeyIsInteger", "op": "eq", "value": true }]
+        }
+      ],
+      "notMapped": "/ParentTreeNextKey が無い文書は not_applicable にした。Table 354 では任意で、コーパスの構造木の根 591 件のうち 152 件に無い（2026-12-09）"
+    },
+    {
+      "id": "CT-STRUCT-3",
+      "title": "1 つのオブジェクトは StructParent と StructParents の両方を持たないこと",
+      "clauses": ["R-14.7.5.4-20"],
+      "source": { "spec": "pdf20", "section": "14.7.5.4", "table": "Table 359", "key": "StructParents" },
+      "level": "shall",
+      "appliesTo": "logical-structure",
+      "when": [{ "fact": "struct.hasStructTreeRoot", "op": "eq", "value": true }],
+      "assert": [
+        {
+          "fact": "struct.holders.withBothEntries",
+          "op": "eq",
+          "value": 0,
+          "onFail": "StructParent と StructParents の両方を持つオブジェクトがある（actual は件数）。Table 359 はどちらか 1 つだけを許す"
+        }
+      ]
+    },
+    {
+      "id": "CT-STRUCT-4",
+      "title": "内容ストリームの鍵と、内容項目であるオブジェクトの鍵が同じでないこと",
+      "clauses": ["R-14.7.5.4-6", "R-14.7.5.4-7"],
+      "source": { "spec": "pdf20", "section": "14.7.5.4" },
+      "level": "shall",
+      "appliesTo": "logical-structure",
+      "when": [{ "fact": "struct.hasStructTreeRoot", "op": "eq", "value": true }],
+      "assert": [
+        {
+          "fact": "struct.keys.sharedByContentStreamAndObject",
+          "op": "eq",
+          "value": 0,
+          "onFail": "StructParents を持つ内容ストリームと、StructParent を持つオブジェクトが同じ鍵を持っている（actual は鍵の数）。その鍵の値は、前者には配列（R-14.7.5.4-7）、後者には参照（R-14.7.5.4-6）でなければならず、1 つの値で両方は満たせない",
+          "note": "同じ鍵を持つのが内容ストリームどうし、またはオブジェクトどうしのときは違反にしていない。§14.7.5.4 は鍵が一意であることを直接書いていない"
+        }
+      ],
+      "notMapped": "同じ形どうしで鍵を共有すること（例: 2 つの注釈が同じ StructParent を持つ）は写像しなかった。条文に一意を求める文が見つからないため。数は fact struct.keys.heldByMoreThanOneObject に持たせている"
+    }
+  ]
+}
