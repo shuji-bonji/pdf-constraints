@@ -212,6 +212,40 @@ describe('annotation — writer の AP 義務 / CR 正規化の是正前後（§
   });
 });
 
+describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp#44）', () => {
+  const options = { domains: ['logical-structure'] };
+
+  it('合成の適合検体は違反ゼロで、4 制約とも pass を通る（同じ形どうしの鍵の共有は違反にしない）', async () => {
+    const report = await checkFile(fixture('synthetic-struct-good'), options);
+    expect(report.violations).toBe(0);
+    expect(report.results.map((r) => [r.constraint, r.status])).toEqual([
+      ['CT-STRUCT-1', 'pass'],
+      ['CT-STRUCT-2', 'pass'],
+      ['CT-STRUCT-3', 'pass'],
+      ['CT-STRUCT-4', 'pass'],
+    ]);
+  });
+
+  it('故意に壊した検体では 4 制約が発火し、鍵の無いオブジェクトは種類ごとに数える', async () => {
+    const report = await checkFile(fixture('synthetic-struct-bad'), options);
+    const failures = report.results.flatMap((r) =>
+      (r.failures ?? []).map((f) => [r.constraint, f.fact, f.actual]),
+    );
+    expect(failures).toEqual([
+      ['CT-STRUCT-1', 'struct.pages.keyNotInParentTree', 1],
+      ['CT-STRUCT-1', 'struct.xobjects.keyNotInParentTree', 1],
+      ['CT-STRUCT-2', 'struct.parentTree.nextKeyIsGreaterThanEveryKey', false],
+      ['CT-STRUCT-3', 'struct.holders.withBothEntries', 1],
+      ['CT-STRUCT-4', 'struct.keys.sharedByContentStreamAndObject', 1],
+    ]);
+  });
+
+  it('構造木の根が無い文書では、4 制約とも not_applicable になる', async () => {
+    const report = await checkFile(fixture('synthetic-good'), options);
+    expect(new Set(report.results.map((r) => r.status))).toEqual(new Set(['not_applicable']));
+  });
+});
+
 describe('レポートは判定の由来を含む', () => {
   it('SPEC-CONSTRAINTS-CHECK-001 パッケージ版とテーブル版を返す', async () => {
     const report = await checkFile(fixture('synthetic-good'), { domains: ['document-metadata'] });

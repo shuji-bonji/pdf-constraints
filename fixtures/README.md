@@ -87,3 +87,11 @@ node scripts/gen-annotation-specimens.mjs
 > スキーマに合わせること。
 
 詳細な手順は `mcps/_constraint-table-poc/gen-specimens.md`。
+
+## logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp#44）
+
+| ファイル | 作り方 | 期待 |
+|---|---|---|
+| `synthetic-struct-good.pdf` | `scripts/gen-structure-specimens.mjs`（pdf-lib で直接組む。作り直すときだけ `npm install --no-save pdf-lib@1.17.1`） | 違反なし。**4 制約とも `pass`**。2 つの注釈が同じ `StructParent` を持つ（同じ形どうしの共有は違反にしない） |
+| `synthetic-struct-bad.pdf` | 同スクリプト。4 制約を 1 件ずつ故意に破る（ページと XObject の鍵が親ツリーに無い・`ParentTreeNextKey` が使用中の鍵と同じ・注釈が両方の鍵を持つ・注釈がページと同じ鍵を持つ） | 4 制約が発火（violations 5） |
+
