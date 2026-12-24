@@ -2,11 +2,11 @@
   "$schema": "./schema.json",
   "name": "logical-structure",
   "version": "1",
-  "description": "ISO 32000-2 §14.7.5.4（構造の親ツリー）→ 機械検査可能条件の写像。第 4 ドメイン。親ツリーに、StructParents・StructParent を持つオブジェクトの鍵があるか、ParentTreeNextKey、同じオブジェクトに両方の鍵が無いか、同じ鍵が両立しない形で使われていないかを見る。veraPDF の PDF/UA 規則は親ツリーの項目が無いことを名指ししない（pdf-verify-mcp#44 の S1000D Issue 4.2 の検体で、項目が 12,895 → 1 になっても違反規則の数は 23 → 22 に減った）。",
+  "description": "ISO 32000-2 §14.7.5.4（構造の親ツリー）と、§14.7.2 Table 355・§14.7.5.2 Table 357 の /Pg の必須 → 機械検査可能条件の写像。第 4 ドメイン。親ツリーに、StructParents・StructParent を持つオブジェクトの鍵があるか、ParentTreeNextKey、同じオブジェクトに両方の鍵が無いか、同じ鍵が両立しない形で使われていないかを見る。構造木を下向きに 1 回歩き、/K に MCID を持つのに /Pg の無い構造要素と、自分にも持ち主の構造要素にも /Pg の無い MCR を数える。veraPDF の PDF/UA 規則は親ツリーの項目が無いことを名指ししない（pdf-verify-mcp#44 の S1000D Issue 4.2 の検体で、項目が 12,895 → 1 になっても違反規則の数は 23 → 22 に減った）。",
   "sourceSpec": {
     "spec": "pdf20",
     "retrievedWith": "pdf-spec-mcp get_requirements / get_tables / get_section",
-    "sections": ["14.7.5.4", "7.9.7"],
+    "sections": ["14.7.5.4", "7.9.7", "14.7.2", "14.7.5.2"],
     "specVersionAtMapping": "0.15.0"
   },
   "issue": "https://github.com/shuji-bonji/pdf-verify-mcp/issues/44",
@@ -15,7 +15,9 @@
     "scope logical-structure を新しく作った。親ツリーの鍵は文書全体で数えないと判定できない（同じ鍵を持つオブジェクト・ParentTreeNextKey が全部の鍵より大きいか）。subject は文書 1 つ",
     "検査の対象はページから届くオブジェクトだけにした（ページ → /Annots → ページのリソースの XObject、フォームの中のリソースも）。どのページからも届かないオブジェクトと、注釈の外観ストリームは数えない。S1000D Issue 4.2 では、相互参照表の全オブジェクトの走査が 1.5 秒、ページから辿ると 0.6 秒だった（2026-12-13）",
     "同じ鍵を複数のオブジェクトが持つことは、§14.7.5.4 と §7.9.7 の文からは違反と言えない（一意であることを直接書いた文が無い）。違反にするのは、内容ストリーム（StructParents、値は配列 R-14.7.5.4-7）と内容項目のオブジェクト（StructParent、値は参照 R-14.7.5.4-6）が同じ鍵を持つときだけにした。1 つの値が両方を満たせないため（2026-12-21 JST、本人の判断）。同じ鍵を持つオブジェクトの全体の数は fact struct.keys.heldByMoreThanOneObject に持たせるが、CheckReport は fail しなかった fact を返さないので、今は利用者に見えない",
-    "親ツリーの値が指す構造要素と、構造木を下向きに辿った結果の突き合わせは、このテーブルに入れていない（pdf-verify-mcp#85 に分けた）"
+    "親ツリーの値が指す構造要素と、構造木を下向きに辿った結果の突き合わせは、このテーブルに入れていない（pdf-verify-mcp#85。2026-12-24 JST、本人の判断で /Pg の必須だけを検査にした。CT-STRUCT-5・6）",
+    "CT-STRUCT-5・6 は、構造木を根の /K から下向きに 1 回歩いて数える。祖先の構造要素の /Pg は当てない。Table 355・Table 357 が定めているのは MCR の /Pg がそれを持つ構造要素の /Pg より優先することだけで、祖先から子へ引き継ぐ決まりは §14.7.2・§14.7.5.2・§14.7.5.4 に無い（normativepdf ADR-0011、2026-12-07 に pdf-spec-mcp で確認）。Table 355・Table 357 の原文は、この 2 制約を足した作業（2026-12-24）では引き直していない（作業した環境に仕様書が無かった）。条文 ID は ADR-0011 と normativepdf の src/struct/struct-tree.ts が引いているものを使った",
+    "normativepdf 0.14.0 には構造木を読む共通の部品がまだ無い（ADR-0011 の 2 段目が未着手）。構造木の歩きは src/facts/logical-structure.ts の中に置いた。2 段目が入ったら、その読みのモデルに乗り換える"
   ],
   "factVocabulary": {
     "struct.hasStructTreeRoot": "カタログの /StructTreeRoot が辞書として読めたか",
@@ -28,7 +30,11 @@
     "struct.parentTree.nextKeyIsInteger": "/ParentTreeNextKey が整数か | null=無い",
     "struct.parentTree.nextKeyIsGreaterThanEveryKey": "/ParentTreeNextKey が親ツリーのどの鍵よりも大きいか | null=無い、または整数でない",
     "struct.keys.heldByMoreThanOneObject": "2 つ以上のオブジェクトが持つ鍵の数（観測。判定には使わない）| null=構造木の根なし",
-    "struct.keys.sharedByContentStreamAndObject": "StructParents を持つ内容ストリーム（ページ・XObject）と、StructParent を持つオブジェクト（注釈・XObject）の両方が持つ鍵の数 | null=構造木の根なし"
+    "struct.keys.sharedByContentStreamAndObject": "StructParents を持つ内容ストリーム（ページ・XObject）と、StructParent を持つオブジェクト（注釈・XObject）の両方が持つ鍵の数 | null=構造木の根なし",
+    "struct.elements.walked": "構造木の根の /K から下向きに歩いて読めた構造要素の数（観測。判定には使わない）| null=構造木の根なし",
+    "struct.elements.unreadable": "構造木を歩く途中で読めなかった参照の数（観測。その先の要素は検査していない）| null=構造木の根なし",
+    "struct.elements.withMcidButNoPg": "/K に整数（MCID）を持つのに /Pg の無い構造要素の数。祖先の /Pg は当てない | null=構造木の根なし",
+    "struct.mcrs.withoutPg": "/K の中の MCR（/Type /MCR の辞書）のうち、自分にも、それを持つ構造要素にも /Pg の無いものの数 | null=構造木の根なし"
   },
   "constraints": [
     {
@@ -124,6 +130,43 @@
         }
       ],
       "notMapped": "同じ形どうしで鍵を共有すること（例: 2 つの注釈が同じ StructParent を持つ）は写像しなかった。条文に一意を求める文が見つからないため。数は fact struct.keys.heldByMoreThanOneObject に持たせている"
+    },
+    {
+      "id": "CT-STRUCT-5",
+      "title": "/K に MCID を持つ構造要素は /Pg を持つこと",
+      "clauses": ["R-14.7.2-23"],
+      "source": { "spec": "pdf20", "section": "14.7.2", "table": "Table 355", "key": "Pg" },
+      "level": "shall",
+      "appliesTo": "logical-structure",
+      "when": [{ "fact": "struct.hasStructTreeRoot", "op": "eq", "value": true }],
+      "assert": [
+        {
+          "fact": "struct.elements.withMcidButNoPg",
+          "op": "eq",
+          "value": 0,
+          "onFail": "/K に整数（MCID）を持つのに /Pg の無い構造要素がある（actual は件数）。MCID は内容ストリームの中でだけ一意なので、/Pg が無いと、どのページの内容を指すかが決まらない",
+          "note": "祖先の構造要素の /Pg は当てていない。祖先の /Pg を当てて読む処理系では内容に届くことがあるが、Table 355 は /K に整数を持つ要素自身に /Pg を求めている"
+        }
+      ],
+      "notMapped": "/Pg の値がページのオブジェクトを指すか、その MCID がページの内容ストリームに実際にあるかは見ていない（内容ストリームを解析しない）。読めなかった参照の先の要素は検査していない（数は fact struct.elements.unreadable）。親ツリーの値との突き合わせはしていない（pdf-verify-mcp#85）"
+    },
+    {
+      "id": "CT-STRUCT-6",
+      "title": "MCR は、自分か、それを持つ構造要素に /Pg を持つこと",
+      "clauses": ["R-14.7.5.2-19"],
+      "source": { "spec": "pdf20", "section": "14.7.5.2", "table": "Table 357", "key": "Pg" },
+      "level": "shall",
+      "appliesTo": "logical-structure",
+      "when": [{ "fact": "struct.hasStructTreeRoot", "op": "eq", "value": true }],
+      "assert": [
+        {
+          "fact": "struct.mcrs.withoutPg",
+          "op": "eq",
+          "value": 0,
+          "onFail": "自分にも、それを持つ構造要素にも /Pg の無い MCR がある（actual は件数）。Table 357 は、構造要素に /Pg が無いとき MCR の /Pg を求めている"
+        }
+      ],
+      "notMapped": "clauses の R-14.7.5.2-19 は Table 357 の Pg の行のうち『MCR の /Pg が構造要素の /Pg より優先する』文の ID。『構造要素に /Pg が無ければ必須』の文が別の ID を持つかは、この制約を足した作業では確かめていない。/Stm のある MCR も同じ規則で数えている（Table 357 の Pg の行は /Stm の有無で分けていない、という読み）。OBJR（Table 358）の /Pg は写像していない"
     }
   ]
 }

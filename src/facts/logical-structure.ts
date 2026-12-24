@@ -2,7 +2,9 @@
  * scope `logical-structure` の fact 抽出（ISO 32000-2 §14.7.5.4 の親ツリー）。
  *
  * 文書 1 つ = 1 subject。数えるのは `StructParents`・`StructParent` を持つオブジェクトと、
- * その鍵が親ツリーにあるか（pdf-verify-mcp#44）。
+ * その鍵が親ツリーにあるか（pdf-verify-mcp#44）。0.10.0 から、構造木を下向きに 1 回歩いて、
+ * `/Pg` が必須なのに無い構造要素と MCR も数える（§14.7.2 Table 355・§14.7.5.2 Table 357、
+ * pdf-verify-mcp#85。`walkStructElements`）。
  *
  * 🔴 **相互参照表の全オブジェクトは走査しない。** ページ → ページの `/Annots` → ページの
  * リソースの XObject（フォーム XObject の中のリソースも）と辿る。S1000D Issue 4.2
@@ -21,7 +23,7 @@
  * （2026-12-21 JST、本人の判断）。件数はどちらも fact に持たせる。
  */
 
-import { asDict, get, resolved } from '@normativepdf/recover';
+import { asDict, get, refKey, resolved, tryResolve } from '@normativepdf/recover';
 import {
   type CosDict,
   type CosObject,
@@ -58,7 +60,122 @@ function emptyFacts(hasRoot: boolean): Facts {
     'struct.parentTree.nextKeyIsGreaterThanEveryKey': null,
     'struct.keys.heldByMoreThanOneObject': null,
     'struct.keys.sharedByContentStreamAndObject': null,
+    'struct.elements.walked': null,
+    'struct.elements.unreadable': null,
+    'struct.elements.withMcidButNoPg': null,
+    'struct.mcrs.withoutPg': null,
   };
+}
+
+/**
+ * 構造木を根の `/K` から下向きに 1 回歩き、`/Pg` の必須（Table 355・Table 357）に
+ * 反する数を数える（pdf-verify-mcp#85）。
+ *
+ * - `/K` の項目の形は Table 355 のとおりに読む。整数は MCID、`/Type /MCR` の辞書は
+ *   マーク付きコンテンツの参照、`/Type /OBJR` の辞書はオブジェクトの参照、それ以外の辞書は
+ *   構造要素（`/Type` の無い辞書も構造要素とみなす）。
+ * - 🔴 **祖先の構造要素の `/Pg` は当てない。** Table 355・357 が定めているのは、MCR の `/Pg` が
+ *   それを持つ構造要素の `/Pg` より優先することだけで、祖先から引き継ぐ決まりは無い
+ *   （normativepdf ADR-0011 の決定 4）。
+ * - `/Pg` は「項目があるか」だけを見る（値が null・未定義の参照なら無い。R-7.3.7-7・R-7.3.10-13）。
+ *   指す先がページかどうかは見ない。読めなかった参照は「ある」と数える（無いとは言えないため）。
+ * - 同じ参照に 2 度目に出会ったら、その先は歩かない（循環で止まらなくならないため）。
+ *   読めなかった参照は `unreadable` に数え、その先は検査していない。
+ * - 再帰ではなく積んで歩く。S1000D Issue 4.2 の構造要素は 202,559 個ある。
+ */
+async function walkStructElements(
+  doc: PdfDocument,
+  root: CosDict,
+): Promise<{ walked: number; unreadable: number; mcidNoPg: number; mcrNoPg: number }> {
+  const counts = { walked: 0, unreadable: 0, mcidNoPg: 0, mcrNoPg: 0 };
+  const seen = new Set<string>();
+  const stack: CosObject[] = [];
+
+  /** `/K` の値（1 項目か配列）を、解決前の項目の並びにする。 */
+  const kidsOf = async (dict: CosDict): Promise<readonly CosObject[]> => {
+    const raw = get(dict, 'K');
+    if (raw === undefined) return [];
+    const lookup = await tryResolve(doc, raw);
+    if (lookup.unreadable) {
+      counts.unreadable += 1;
+      return [];
+    }
+    if (lookup.value === null) return [];
+    return lookup.value.kind === 'array' ? lookup.value.items : [raw];
+  };
+
+  const hasPg = async (dict: CosDict): Promise<boolean> => {
+    const raw = get(dict, 'Pg');
+    if (raw === undefined) return false;
+    const lookup = await tryResolve(doc, raw);
+    return lookup.unreadable || lookup.value !== null;
+  };
+
+  // 根の /K は構造要素か、その配列（Table 354）。それ以外の形の項目は数えない
+  const rootKids = await kidsOf(root);
+  for (let i = rootKids.length - 1; i >= 0; i--) stack.push(rootKids[i] as CosObject);
+
+  while (stack.length > 0) {
+    const raw = stack.pop() as CosObject;
+    if (raw.kind === 'ref') {
+      const key = refKey(raw);
+      if (seen.has(key)) continue;
+      seen.add(key);
+    }
+    const lookup = await tryResolve(doc, raw);
+    if (lookup.unreadable) {
+      counts.unreadable += 1;
+      continue;
+    }
+    const element = asDict(lookup.value);
+    if (element === null) continue;
+    counts.walked += 1;
+
+    const elementHasPg = await hasPg(element);
+    let hasMcid = false;
+    const children: CosObject[] = [];
+    for (const item of await kidsOf(element)) {
+      if (item.kind === 'integer') {
+        hasMcid = true;
+        continue;
+      }
+      if (item.kind === 'dict') {
+        const type = get(item, 'Type');
+        const typeName = type?.kind === 'name' ? type.value : null;
+        if (typeName === 'MCR') {
+          if (!elementHasPg && !(await hasPg(item))) counts.mcrNoPg += 1;
+          continue;
+        }
+        if (typeName === 'OBJR') continue;
+        children.push(item);
+        continue;
+      }
+      if (item.kind !== 'ref') continue;
+      // 参照の先が MCR・OBJR のこともある。ここで形を見て、構造要素だけを積む
+      const target = await tryResolve(doc, item);
+      if (target.unreadable) {
+        counts.unreadable += 1;
+        continue;
+      }
+      if (target.value?.kind === 'integer') {
+        hasMcid = true;
+        continue;
+      }
+      const dict = asDict(target.value);
+      if (dict === null) continue;
+      const type = get(dict, 'Type');
+      const typeName = type?.kind === 'name' ? type.value : null;
+      if (typeName === 'MCR') {
+        if (!elementHasPg && !(await hasPg(dict))) counts.mcrNoPg += 1;
+        continue;
+      }
+      if (typeName === 'OBJR') continue;
+      children.push(item);
+    }
+    if (hasMcid && !elementHasPg) counts.mcidNoPg += 1;
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i] as CosObject);
+  }
+  return counts;
 }
 
 export async function extractLogicalStructureFacts(
@@ -178,5 +295,12 @@ export async function extractLogicalStructureFacts(
   facts['struct.keys.sharedByContentStreamAndObject'] = shared.filter(
     (h) => h.streams > 0 && h.objects > 0,
   ).length;
+
+  // 構造要素の /Pg の必須（Table 355・Table 357、pdf-verify-mcp#85）
+  const elements = await walkStructElements(doc, root);
+  facts['struct.elements.walked'] = elements.walked;
+  facts['struct.elements.unreadable'] = elements.unreadable;
+  facts['struct.elements.withMcidButNoPg'] = elements.mcidNoPg;
+  facts['struct.mcrs.withoutPg'] = elements.mcrNoPg;
   return subject(facts);
 }

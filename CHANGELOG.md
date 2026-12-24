@@ -2,6 +2,46 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.10.0] - 2026-12-22
+
+### Added
+
+- **CT-STRUCT-5: a structure element whose `/K` holds a marked-content identifier has `/Pg`**
+  (ISO 32000-2 §14.7.2 Table 355, R-14.7.2-23; pdf-verify-mcp#85).
+- **CT-STRUCT-6: a marked-content reference has `/Pg` itself, or its structure element does**
+  (§14.7.5.2 Table 357, R-14.7.5.2-19).
+  - Both are counted in one downward walk of the structure tree from the root's `/K`. A `/K` item
+    is read as Table 355 gives it: an integer is an MCID, a dictionary with `/Type /MCR` or
+    `/Type /OBJR` is a reference, any other dictionary is a structure element.
+  - **The `/Pg` of an ancestor element is not applied.** Tables 355 and 357 say that the `/Pg` of
+    a reference overrides the `/Pg` of the element that holds it; no clause read so far passes
+    `/Pg` from an ancestor element down to a child element (normativepdf ADR-0011).
+  - New facts `struct.elements.withMcidButNoPg` and `struct.mcrs.withoutPg` (counts), and
+    `struct.elements.walked` and `struct.elements.unreadable` (observations, not judged).
+  - The walk lives in `src/facts/logical-structure.ts`: normativepdf 0.14.0 has no shared reader
+    for the structure tree yet (stage 2 of ADR-0011).
+- **What it now detects:** an element that names content by MCID without saying on which page,
+  including the case where only an ancestor has `/Pg`; a marked-content reference for which
+  neither it nor its element names a page.
+- **What it still does not detect:** whether the element the parent tree gives for an MCID is the
+  element whose `/K` holds that MCID (pdf-verify-mcp#85 stops at the `/Pg` requirement); whether
+  `/Pg` points at a page object, or the MCID exists in that page's content stream; `/Pg` of an
+  object reference (Table 358). Elements beyond a reference that could not be read are not
+  checked.
+- **Not confirmed in this change:** the text of Tables 355 and 357 was not read again (the
+  specification was not available where the change was written). The clause ids are the ones
+  normativepdf ADR-0011 and `src/struct/struct-tree.ts` cite. Whether "shall be present if the
+  structure element has no `/Pg`" in Table 357 has an id of its own, other than R-14.7.5.2-19,
+  is to be checked with pdf-spec-mcp before release.
+
+### Acceptance
+
+- Two synthetic specimens, `synthetic-struct-pg-good` and `synthetic-struct-pg-bad`
+  (`scripts/gen-structure-specimens.mjs`). The bad one fails CT-STRUCT-5 with 2 elements (one of
+  them under a `Sect` that has `/Pg`) and CT-STRUCT-6 with 1 reference.
+- Golden A/B over the 19 specimens in `fixtures/` before the change: 38 new rows (2 per file), no
+  other row changes. The corpus (2,932 specimens) was not run for this change.
+
 ## [0.9.0] - 2026-12-21
 
 ### Changed
