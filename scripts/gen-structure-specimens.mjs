@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * logical-structure ドメインの合成検体を作る（pdf-verify-mcp#44）。
+ * logical-structure ドメインの合成検体を作る（pdf-verify-mcp#44・#85）。
  *
  * 親ツリーと StructParents・StructParent の組み合わせを、制約 1 件ずつが発火するように組む。
  * 期待値は構築時に分かっている（どの制約を故意に破ったかを書いているのはこのファイル）。
- * 構造要素は親ツリーから参照されるだけの最小のもので、/K で内容を指していない
- * （このドメインは内容ストリームを読まない）。生成は決定論的（時刻を書かない）。
+ * `build` の構造要素は親ツリーから参照されるだけの最小のもので、/K で内容を指していない
+ * （このドメインは内容ストリームを読まない）。/K と /Pg を持つ検体は `buildPg` が作る。生成は決定論的（時刻を書かない）。
  *
  *   node scripts/gen-structure-specimens.mjs
  *
@@ -119,5 +119,88 @@ async function build(kind) {
   console.log(`wrote ${out}`);
 }
 
+/**
+ * /Pg の必須（Table 355・Table 357、pdf-verify-mcp#85）の検体。
+ *
+ * 構造要素の /K に MCID と MCR を置く。内容ストリームには対応する BDC … EMC を書くが、
+ * このドメインは内容ストリームを読まないので、判定に効くのは構造木の形だけ。
+ *
+ * good: どの形も /Pg が決まる
+ *   - P1: /K 0、/Pg あり
+ *   - P2: /K [MCR(/Pg あり) MCR(/Pg あり)]、要素に /Pg なし（MCR が自分で持つ）
+ *   - P3: /K [1 MCR(/Pg なし)]、要素に /Pg あり（MCR は持ち主の /Pg を使う）
+ *   - Sect: /K [P4]、/Pg なし（MCID を持たない要素に /Pg は要らない）
+ * bad: 故意の違反
+ *   - CT-STRUCT-5: P1 は /K 0 で /Pg なし。P4 は /K [2] で /Pg なし、親の Sect に /Pg あり
+ *     （祖先の /Pg を当てれば読めてしまう形。当てないので 2 件）
+ *   - CT-STRUCT-6: P2 の MCR 2 つのうち 1 つに /Pg がなく、要素にも /Pg がない（1 件）
+ *   - P3 は good と同じ（違反にならないことを確かめる対照）
+ */
+async function buildPg(kind) {
+  const doc = await PDFDocument.create();
+  doc.setCreationDate(new Date(0));
+  doc.setModificationDate(new Date(0));
+  const page1 = doc.addPage([595, 842]);
+  const page2 = doc.addPage([595, 842]);
+  const context = doc.context;
+  const bad = kind === 'bad';
+
+  for (const page of [page1, page2]) {
+    const content = context.register(
+      context.stream(
+        '/P <</MCID 0>> BDC 0 0 m 10 10 l S EMC /P <</MCID 1>> BDC 0 0 m 10 10 l S EMC /P <</MCID 2>> BDC 0 0 m 10 10 l S EMC',
+      ),
+    );
+    page.node.set(PDFName.of('Contents'), content);
+  }
+  page1.node.set(PDFName.of('StructParents'), context.obj(0));
+  page2.node.set(PDFName.of('StructParents'), context.obj(1));
+
+  const rootRef = context.nextRef();
+  const sectRef = context.nextRef();
+  const mcr = (mcid, pageRef) =>
+    context.obj({ Type: 'MCR', MCID: mcid, ...(pageRef ? { Pg: pageRef } : {}) });
+  const element = (type, parent, entries) =>
+    context.register(context.obj({ Type: 'StructElem', S: type, P: parent, ...entries }));
+
+  const p1 = element('P', rootRef, { K: 0, ...(bad ? {} : { Pg: page1.ref }) });
+  const p2 = element('P', rootRef, {
+    K: context.obj([mcr(0, page2.ref), mcr(1, bad ? null : page2.ref)]),
+  });
+  const p3 = element('P', rootRef, { K: context.obj([1, mcr(2, null)]), Pg: page1.ref });
+  const p4 = element('P', sectRef, { K: context.obj([2]), ...(bad ? {} : { Pg: page1.ref }) });
+  context.assign(
+    sectRef,
+    context.obj({
+      Type: 'StructElem',
+      S: 'Sect',
+      P: rootRef,
+      K: context.obj([p4]),
+      ...(bad ? { Pg: page1.ref } : {}),
+    }),
+  );
+
+  context.assign(
+    rootRef,
+    context.obj({
+      Type: 'StructTreeRoot',
+      K: context.obj([p1, p2, p3, sectRef]),
+      ParentTree: context.obj({
+        Nums: context.obj([0, context.obj([p1, p3, p4]), 1, context.obj([p2, p2, p3])]),
+      }),
+      ParentTreeNextKey: 2,
+    }),
+  );
+  doc.catalog.set(PDFName.of('StructTreeRoot'), rootRef);
+  doc.catalog.set(PDFName.of('MarkInfo'), context.obj({ Marked: true }));
+
+  const bytes = await doc.save({ useObjectStreams: false, addDefaultPage: false });
+  const out = join(fixturesDir, `synthetic-struct-pg-${kind}.pdf`);
+  writeFileSync(out, bytes);
+  console.log(`wrote ${out}`);
+}
+
 await build('good');
 await build('bad');
+await buildPg('good');
+await buildPg('bad');

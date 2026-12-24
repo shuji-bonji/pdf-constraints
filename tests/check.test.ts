@@ -236,7 +236,7 @@ describe('annotation — writer の AP 義務 / CR 正規化の是正前後（§
 describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp#44）', () => {
   const options = { domains: ['logical-structure'] };
 
-  it('合成の適合検体は違反ゼロで、4 制約とも pass を通る（同じ形どうしの鍵の共有は違反にしない）', async () => {
+  it('合成の適合検体は違反ゼロで、6 制約とも pass を通る（同じ形どうしの鍵の共有は違反にしない）', async () => {
     const report = await checkFile(fixture('synthetic-struct-good'), options);
     expect(report.violations).toBe(0);
     expect(report.results.map((r) => [r.constraint, r.status])).toEqual([
@@ -244,10 +244,12 @@ describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp
       ['CT-STRUCT-2', 'pass'],
       ['CT-STRUCT-3', 'pass'],
       ['CT-STRUCT-4', 'pass'],
+      ['CT-STRUCT-5', 'pass'],
+      ['CT-STRUCT-6', 'pass'],
     ]);
   });
 
-  it('故意に壊した検体では 4 制約が発火し、鍵の無いオブジェクトは種類ごとに数える', async () => {
+  it('親ツリーの鍵を故意に壊した検体では 4 制約が発火し、鍵の無いオブジェクトは種類ごとに数える', async () => {
     const report = await checkFile(fixture('synthetic-struct-bad'), options);
     const failures = report.results.flatMap((r) =>
       (r.failures ?? []).map((f) => [r.constraint, f.fact, f.actual]),
@@ -261,9 +263,52 @@ describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp
     ]);
   });
 
-  it('構造木の根が無い文書では、4 制約とも not_applicable になる', async () => {
+  it('構造木の根が無い文書では、6 制約とも not_applicable になる', async () => {
     const report = await checkFile(fixture('synthetic-good'), options);
+    expect(report.results).toHaveLength(6);
     expect(new Set(report.results.map((r) => r.status))).toEqual(new Set(['not_applicable']));
+  });
+});
+
+describe('logical-structure — /Pg の必須（Table 355・Table 357、pdf-verify-mcp#85）', () => {
+  const options = { domains: ['logical-structure'] };
+
+  it('/Pg が決まる形（要素の /Pg・MCR の /Pg・MCID を持たない要素）は、6 制約とも pass を通る', async () => {
+    // P1: /K 0 と /Pg。P2: /Pg の無い要素に、/Pg を持つ MCR が 2 つ。
+    // P3: /Pg のある要素に、MCID と /Pg の無い MCR。Sect: MCID を持たず /Pg も無い
+    const report = await checkFile(fixture('synthetic-struct-pg-good'), options);
+    expect(report.violations).toBe(0);
+    expect(report.results.map((r) => [r.constraint, r.status])).toEqual([
+      ['CT-STRUCT-1', 'pass'],
+      ['CT-STRUCT-2', 'pass'],
+      ['CT-STRUCT-3', 'pass'],
+      ['CT-STRUCT-4', 'pass'],
+      ['CT-STRUCT-5', 'pass'],
+      ['CT-STRUCT-6', 'pass'],
+    ]);
+  });
+
+  it('MCID を持つのに /Pg の無い要素と、/Pg の決まらない MCR を数える（祖先の /Pg は当てない）', async () => {
+    // P1（根の直下）と P4（/Pg を持つ Sect の子）が /K に MCID を持ち、/Pg が無い。
+    // 祖先の /Pg を当てる読み方だと P4 は数に入らず、1 件になる。
+    // P2 の MCR 2 つのうち 1 つだけ /Pg が無く、P2 自身にも /Pg が無い
+    const report = await checkFile(fixture('synthetic-struct-pg-bad'), options);
+    const failures = report.results.flatMap((r) =>
+      (r.failures ?? []).map((f) => [r.constraint, f.fact, f.actual, f.clauses]),
+    );
+    expect(failures).toEqual([
+      ['CT-STRUCT-5', 'struct.elements.withMcidButNoPg', 2, ['R-14.7.2-23']],
+      ['CT-STRUCT-6', 'struct.mcrs.withoutPg', 1, ['R-14.7.5.2-19']],
+    ]);
+  });
+
+  it('/K を持たない構造要素だけの文書では、CT-STRUCT-5・6 は pass になる', async () => {
+    const report = await checkFile(fixture('synthetic-struct-bad'), options);
+    expect(
+      report.results
+        .filter((r) => ['CT-STRUCT-5', 'CT-STRUCT-6'].includes(r.constraint))
+        .map((r) => r.status),
+    ).toEqual(['pass', 'pass']);
   });
 });
 
