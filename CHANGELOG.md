@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **The structure tree is read through normativepdf's `readStructTree`** (normativepdf 0.15.0,
+  ADR-0011 stage 2; pdf-reader-mcp#77). The walk this package carried since 0.10.0 in
+  `src/facts/logical-structure.ts` is gone. What CT-STRUCT-5, -6 and -7 count is unchanged:
+  whether `/Pg` is there is still read from the dictionary itself, and an ancestor's `/Pg` is
+  still not applied.
+  - Checked against 0.11.0 on 2,936 files (this repository's fixtures, veraPDF-corpus,
+    pdf20examples and S1000D Issue 4.2; 598 with a structure tree root, 206,138 structure
+    elements, 124,488 content items compared): `scripts/golden.mjs diff` reports no difference,
+    and every `struct.*` fact has the same value in every file.
+  - Where the two walks differ, on files none of the above has: a `/Type /MCR` or `/Type /OBJR`
+    dictionary directly in the root's `/K` is no longer counted as a walked element; a
+    marked-content reference whose `/MCID` or `/Type` is an indirect reference is now followed;
+    nothing deeper than 256 levels is read.
+  - Extracting the logical-structure facts of S1000D Issue 4.2 takes 3.1–3.4 s where 0.11.0 took
+    2.6–3.1 s (Linux x64).
+- Dependencies: normativepdf 0.14.0 → 0.15.0, `@normativepdf/recover` 0.2.2 → 0.2.3.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added
