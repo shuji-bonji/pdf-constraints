@@ -2,6 +2,29 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **The clause ids of CT-STRUCT-5 and CT-STRUCT-6 are now confirmed against the specification**
+  (pdf-spec-mcp 0.15.0, ISO 32000-2; 0.10.0 said they had not been read again). No constraint,
+  fact or verdict changes; only the notes in `tables/logical-structure.json` do.
+  - R-14.7.2-23 is the `Pg` row of Table 355 (shall): required when `/K` is an integer or an
+    array that holds integers.
+  - R-14.7.5.2-19 is one sentence in the `Pg` row of Table 357 (shall). It says both that the
+    `/Pg` of a marked-content reference overrides the `/Pg` of its structure element and that it
+    is required when the structure element has none. No sentence changes this when `/Stm` is
+    present.
+  - §14.7.2, §14.7.5.2 and §14.7.5.4 hold no sentence that passes `/Pg` from an ancestor element
+    to a child element.
+- **Measured on the corpus (2,935 specimens: fixtures 21, veraPDF-corpus 2,907, pdf20examples 7),
+  0.9.0 against 0.10.0:** the only new rows are CT-STRUCT-5 and CT-STRUCT-6 (pass 594,
+  not_applicable 2,338, needs_external_fact 2, fail 1 each); the one failure is
+  `synthetic-struct-pg-bad`. No other row changes.
+- **What CT-STRUCT-5 and CT-STRUCT-6 do not detect, found on S1000D Issue 4.2:** several
+  structure elements that hold the same MCID of the same page in `/K`. Every such element has
+  its own `/Pg`, so both constraints pass (pdf-verify-mcp#85).
+
 ## [0.10.0] - 2026-12-22
 
 ### Added
