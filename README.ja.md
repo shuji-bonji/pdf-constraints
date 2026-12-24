@@ -69,7 +69,7 @@ import table from '@shuji-bonji/pdf-constraints/tables/font-embedding.json' with
 | `font-embedding` | §9.9.1 / §9.9.2 / §9.7.4.2（Table 124 / 125 含む） | CT-FONT-1〜5 — 埋め込みキーと中身の一致、サブセット名タグ、`Length1` |
 | `document-metadata` | §14.3.2 / §14.3.3 / §14.3.4 / §7.9.4 | CT-META-1〜6 — メタデータストリームの型、日付書式、Info↔XMP の等価、`Trapped` |
 | `annotation` | §12.5.2 / §12.5.3 / §12.5.5 / §12.5.6.2 / §12.5.6.10（Table 166 / 167 / 170 / 172 / 182 含む） | CT-ANNOT-1〜16 — writer が負う外観辞書 `/AP` とその通常の外観 `/N`、`/Contents` の段落区切り、色とフラグの構文、`/QuadPoints` の頂点順序、`Popup` / `IRT` の関係、参照は 1 ページからのみ |
-| `logical-structure` | §14.7.5.4（Table 354 / 359 含む）、§14.7.2 Table 355、§14.7.5.2 Table 357 | CT-STRUCT-1〜6 — ページから届く `StructParents`・`StructParent` の鍵が親ツリーにある（ページ・注釈・XObject ごとに数える）、`ParentTreeNextKey` がどの鍵よりも大きい、1 つのオブジェクトに両方を持たない、内容ストリームとオブジェクトが同じ鍵を持たない、`/K` に MCID を持つ構造要素は `/Pg` を持つ、MCR は自分か持ち主の構造要素に `/Pg` を持つ（祖先の `/Pg` は当てない） |
+| `logical-structure` | §14.7.5.4（Table 354 / 359 含む）、§14.7.2 Table 355、§14.7.5.2 Table 357 | CT-STRUCT-1〜7 — ページから届く `StructParents`・`StructParent` の鍵が親ツリーにある（ページ・注釈・XObject ごとに数える）、`ParentTreeNextKey` がどの鍵よりも大きい、1 つのオブジェクトに両方を持たない、内容ストリームとオブジェクトが同じ鍵を持たない、`/K` に MCID を持つ構造要素は `/Pg` を持つ、MCR は自分か持ち主の構造要素に `/Pg` を持つ（祖先の `/Pg` は当てない）、`/K` に MCID を持つ構造要素は、親ツリーの配列の MCID 番目が指す要素である |
 
 ## 4 つの状態
 

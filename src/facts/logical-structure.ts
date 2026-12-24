@@ -64,6 +64,9 @@ function emptyFacts(hasRoot: boolean): Facts {
     'struct.elements.unreadable': null,
     'struct.elements.withMcidButNoPg': null,
     'struct.mcrs.withoutPg': null,
+    'struct.contentItems.compared': null,
+    'struct.contentItems.notCompared': null,
+    'struct.contentItems.notNamedByParentTree': null,
   };
 }
 
@@ -86,10 +89,77 @@ function emptyFacts(hasRoot: boolean): Facts {
 async function walkStructElements(
   doc: PdfDocument,
   root: CosDict,
-): Promise<{ walked: number; unreadable: number; mcidNoPg: number; mcrNoPg: number }> {
-  const counts = { walked: 0, unreadable: 0, mcidNoPg: 0, mcrNoPg: 0 };
+  parentTreeEntries: ReadonlyMap<number, CosObject>,
+): Promise<{
+  walked: number;
+  unreadable: number;
+  mcidNoPg: number;
+  mcrNoPg: number;
+  compared: number;
+  notCompared: number;
+  notNamed: number;
+}> {
+  const counts = {
+    walked: 0,
+    unreadable: 0,
+    mcidNoPg: 0,
+    mcrNoPg: 0,
+    compared: 0,
+    notCompared: 0,
+    notNamed: 0,
+  };
   const seen = new Set<string>();
   const stack: CosObject[] = [];
+
+  // --- 親ツリーとの突き合わせ（CT-STRUCT-7、pdf-verify-mcp#85）
+  // 内容項目（MCID）ごとに、その内容ストリームの鍵で親ツリーの配列を引き、MCID 番目が
+  // この構造要素を指しているかを見る（R-14.7.5.4-7・-8・-19）。向きは構造木 → 親ツリーだけ。
+  // 比べられないもの（要素が間接オブジェクトでない・ページが決まらない・内容ストリームに
+  // StructParents が無い・鍵が親ツリーに無い・値が配列でない）は notCompared に数え、
+  // 違反にしない。鍵が親ツリーに無いことは CT-STRUCT-1、/Pg が無いことは CT-STRUCT-5・6 が見る。
+
+  /** 内容ストリーム（ページ、または /Stm）の参照 → StructParents の鍵。 */
+  const streamKeys = new Map<string, number | null>();
+  const structParentsOf = async (stream: CosObject | undefined): Promise<number | null> => {
+    if (stream === undefined) return null;
+    const cacheKey = stream.kind === 'ref' ? refKey(stream) : null;
+    if (cacheKey !== null) {
+      const cached = streamKeys.get(cacheKey);
+      if (cached !== undefined) return cached;
+    }
+    const lookup = await tryResolve(doc, stream);
+    const key = lookup.unreadable ? null : integerOf(get(dictOf(lookup.value), 'StructParents'));
+    if (cacheKey !== null) streamKeys.set(cacheKey, key);
+    return key;
+  };
+
+  /** 親ツリーの鍵 → 配列の項目（配列でなければ null）。 */
+  const parentArrays = new Map<number, readonly CosObject[] | null>();
+  const parentArrayOf = async (key: number): Promise<readonly CosObject[] | null> => {
+    const cached = parentArrays.get(key);
+    if (cached !== undefined) return cached;
+    const lookup = await tryResolve(doc, parentTreeEntries.get(key));
+    const items = lookup.value?.kind === 'array' ? lookup.value.items : null;
+    parentArrays.set(key, items);
+    return items;
+  };
+
+  /** 1 つの内容項目を親ツリーと比べる。`stream` は内容があるページか /Stm。 */
+  const compare = async (
+    element: CosObject,
+    stream: CosObject | undefined,
+    mcid: number | null,
+  ): Promise<void> => {
+    const key = element.kind === 'ref' && mcid !== null ? await structParentsOf(stream) : null;
+    const items = key === null ? null : await parentArrayOf(key);
+    if (element.kind !== 'ref' || mcid === null || items === null) {
+      counts.notCompared += 1;
+      return;
+    }
+    counts.compared += 1;
+    const named = items[mcid];
+    if (named?.kind !== 'ref' || refKey(named) !== refKey(element)) counts.notNamed += 1;
+  };
 
   /** `/K` の値（1 項目か配列）を、解決前の項目の並びにする。 */
   const kidsOf = async (dict: CosDict): Promise<readonly CosObject[]> => {
@@ -132,18 +202,27 @@ async function walkStructElements(
     counts.walked += 1;
 
     const elementHasPg = await hasPg(element);
+    const elementPg = get(element, 'Pg');
     let hasMcid = false;
     const children: CosObject[] = [];
+    /** MCR 1 つ。/Stm があれば内容はそこに、無ければ MCR か要素の /Pg のページにある（R-14.7.5.2-22）。 */
+    const visitMcr = async (mcr: CosDict): Promise<void> => {
+      const mcrHasPg = await hasPg(mcr);
+      if (!elementHasPg && !mcrHasPg) counts.mcrNoPg += 1;
+      const stream = get(mcr, 'Stm') ?? (mcrHasPg ? get(mcr, 'Pg') : elementPg);
+      await compare(raw, stream, integerOf(get(mcr, 'MCID')));
+    };
     for (const item of await kidsOf(element)) {
       if (item.kind === 'integer') {
         hasMcid = true;
+        await compare(raw, elementPg, item.value);
         continue;
       }
       if (item.kind === 'dict') {
         const type = get(item, 'Type');
         const typeName = type?.kind === 'name' ? type.value : null;
         if (typeName === 'MCR') {
-          if (!elementHasPg && !(await hasPg(item))) counts.mcrNoPg += 1;
+          await visitMcr(item);
           continue;
         }
         if (typeName === 'OBJR') continue;
@@ -159,6 +238,7 @@ async function walkStructElements(
       }
       if (target.value?.kind === 'integer') {
         hasMcid = true;
+        await compare(raw, elementPg, target.value.value);
         continue;
       }
       const dict = asDict(target.value);
@@ -166,7 +246,7 @@ async function walkStructElements(
       const type = get(dict, 'Type');
       const typeName = type?.kind === 'name' ? type.value : null;
       if (typeName === 'MCR') {
-        if (!elementHasPg && !(await hasPg(dict))) counts.mcrNoPg += 1;
+        await visitMcr(dict);
         continue;
       }
       if (typeName === 'OBJR') continue;
@@ -297,10 +377,18 @@ export async function extractLogicalStructureFacts(
   ).length;
 
   // 構造要素の /Pg の必須（Table 355・Table 357、pdf-verify-mcp#85）
-  const elements = await walkStructElements(doc, root);
+  // 親ツリーとの突き合わせ（§14.7.5.4、CT-STRUCT-7）も同じ歩きで数える
+  const elements = await walkStructElements(
+    doc,
+    root,
+    new Map(parentTree.tree.entries.map((entry) => [entry.key, entry.value])),
+  );
   facts['struct.elements.walked'] = elements.walked;
   facts['struct.elements.unreadable'] = elements.unreadable;
   facts['struct.elements.withMcidButNoPg'] = elements.mcidNoPg;
   facts['struct.mcrs.withoutPg'] = elements.mcrNoPg;
+  facts['struct.contentItems.compared'] = elements.compared;
+  facts['struct.contentItems.notCompared'] = elements.notCompared;
+  facts['struct.contentItems.notNamedByParentTree'] = elements.notNamed;
   return subject(facts);
 }

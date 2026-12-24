@@ -92,7 +92,8 @@ node scripts/gen-annotation-specimens.mjs
 
 | ファイル | 作り方 | 期待 |
 |---|---|---|
-| `synthetic-struct-good.pdf` | `scripts/gen-structure-specimens.mjs`（pdf-lib で直接組む。作り直すときだけ `npm install --no-save pdf-lib@1.17.1`） | 違反なし。**6 制約とも `pass`**（CT-STRUCT-5・6 は `/K` を持つ要素が無いので pass）。2 つの注釈が同じ `StructParent` を持つ（同じ形どうしの共有は違反にしない） |
+| `synthetic-struct-good.pdf` | `scripts/gen-structure-specimens.mjs`（pdf-lib で直接組む。作り直すときだけ `npm install --no-save pdf-lib@1.17.1`） | 違反なし。**7 制約とも `pass`**（CT-STRUCT-5・6・7 は `/K` を持つ要素が無いので pass）。2 つの注釈が同じ `StructParent` を持つ（同じ形どうしの共有は違反にしない） |
 | `synthetic-struct-bad.pdf` | 同スクリプト。4 制約を 1 件ずつ故意に破る（ページと XObject の鍵が親ツリーに無い・`ParentTreeNextKey` が使用中の鍵と同じ・注釈が両方の鍵を持つ・注釈がページと同じ鍵を持つ） | CT-STRUCT-1〜4 が発火（violations 5） |
-| `synthetic-struct-pg-good.pdf` | 同スクリプト（`buildPg`）。`/K` に MCID・MCR を持つ構造要素を置き、どの形も `/Pg` が決まるようにする（要素の `/Pg`・MCR の `/Pg`・MCID を持たない要素） | 違反なし。**6 制約とも `pass`** |
+| `synthetic-struct-pg-good.pdf` | 同スクリプト（`buildPg`）。`/K` に MCID・MCR を持つ構造要素を置き、どの形も `/Pg` が決まるようにする（要素の `/Pg`・MCR の `/Pg`・MCID を持たない要素） | 違反なし。**7 制約とも `pass`**。親ツリーは構造木と合うように組んである |
 | `synthetic-struct-pg-bad.pdf` | 同スクリプト。`/K` に MCID を持つのに `/Pg` の無い要素が 2 つ（1 つは `/Pg` を持つ `Sect` の子）、自分にも持ち主にも `/Pg` の無い MCR が 1 つ | CT-STRUCT-5（actual 2）と CT-STRUCT-6（actual 1）が発火（violations 2）。祖先の `/Pg` を当てる読み方では CT-STRUCT-5 が 1 件になる |
+| `synthetic-struct-claim-bad.pdf` | 同スクリプト（`buildPg('claim-bad')`）。`/Pg` は good と同じで、親ツリーとの対応だけを破る。ページ 1 の MCID 0 を 2 つの要素が `/K` に持つ（S1000D Issue 4.2 の形）、ページ 2 の MCID 1 を持つ MCR の要素と、親ツリーの指す要素が違う | CT-STRUCT-7 が発火（actual 2、violations 1）。CT-STRUCT-1〜6 は `pass` |

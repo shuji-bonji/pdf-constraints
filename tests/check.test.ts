@@ -236,7 +236,7 @@ describe('annotation — writer の AP 義務 / CR 正規化の是正前後（§
 describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp#44）', () => {
   const options = { domains: ['logical-structure'] };
 
-  it('合成の適合検体は違反ゼロで、6 制約とも pass を通る（同じ形どうしの鍵の共有は違反にしない）', async () => {
+  it('合成の適合検体は違反ゼロで、7 制約とも pass を通る（同じ形どうしの鍵の共有は違反にしない）', async () => {
     const report = await checkFile(fixture('synthetic-struct-good'), options);
     expect(report.violations).toBe(0);
     expect(report.results.map((r) => [r.constraint, r.status])).toEqual([
@@ -246,6 +246,7 @@ describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp
       ['CT-STRUCT-4', 'pass'],
       ['CT-STRUCT-5', 'pass'],
       ['CT-STRUCT-6', 'pass'],
+      ['CT-STRUCT-7', 'pass'],
     ]);
   });
 
@@ -263,9 +264,9 @@ describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp
     ]);
   });
 
-  it('構造木の根が無い文書では、6 制約とも not_applicable になる', async () => {
+  it('構造木の根が無い文書では、7 制約とも not_applicable になる', async () => {
     const report = await checkFile(fixture('synthetic-good'), options);
-    expect(report.results).toHaveLength(6);
+    expect(report.results).toHaveLength(7);
     expect(new Set(report.results.map((r) => r.status))).toEqual(new Set(['not_applicable']));
   });
 });
@@ -273,7 +274,7 @@ describe('logical-structure — 親ツリーの鍵（§14.7.5.4、pdf-verify-mcp
 describe('logical-structure — /Pg の必須（Table 355・Table 357、pdf-verify-mcp#85）', () => {
   const options = { domains: ['logical-structure'] };
 
-  it('/Pg が決まる形（要素の /Pg・MCR の /Pg・MCID を持たない要素）は、6 制約とも pass を通る', async () => {
+  it('/Pg が決まる形（要素の /Pg・MCR の /Pg・MCID を持たない要素）は、7 制約とも pass を通る', async () => {
     // P1: /K 0 と /Pg。P2: /Pg の無い要素に、/Pg を持つ MCR が 2 つ。
     // P3: /Pg のある要素に、MCID と /Pg の無い MCR。Sect: MCID を持たず /Pg も無い
     const report = await checkFile(fixture('synthetic-struct-pg-good'), options);
@@ -285,6 +286,7 @@ describe('logical-structure — /Pg の必須（Table 355・Table 357、pdf-veri
       ['CT-STRUCT-4', 'pass'],
       ['CT-STRUCT-5', 'pass'],
       ['CT-STRUCT-6', 'pass'],
+      ['CT-STRUCT-7', 'pass'],
     ]);
   });
 
@@ -302,13 +304,49 @@ describe('logical-structure — /Pg の必須（Table 355・Table 357、pdf-veri
     ]);
   });
 
-  it('/K を持たない構造要素だけの文書では、CT-STRUCT-5・6 は pass になる', async () => {
+  it('/K を持たない構造要素だけの文書では、CT-STRUCT-5・6・7 は pass になる', async () => {
     const report = await checkFile(fixture('synthetic-struct-bad'), options);
     expect(
       report.results
-        .filter((r) => ['CT-STRUCT-5', 'CT-STRUCT-6'].includes(r.constraint))
+        .filter((r) => ['CT-STRUCT-5', 'CT-STRUCT-6', 'CT-STRUCT-7'].includes(r.constraint))
         .map((r) => r.status),
-    ).toEqual(['pass', 'pass']);
+    ).toEqual(['pass', 'pass', 'pass']);
+  });
+});
+
+describe('logical-structure — 内容項目と親ツリーの突き合わせ（§14.7.5.4、pdf-verify-mcp#85）', () => {
+  const options = { domains: ['logical-structure'] };
+
+  it('同じ MCID を 2 つの要素が持つ形と、親ツリーが別の要素を指す形を数える', async () => {
+    // ページ 1 の MCID 0 を P1 ともう 1 つの P が /K に持つ（親ツリーは P1 を指す）。
+    // ページ 2 の MCID 1 は P2 の MCR が持つのに、親ツリーの 1 番目は P3 を指す。
+    // /Pg はすべて決まるので、CT-STRUCT-5・6 は pass のまま
+    const report = await checkFile(fixture('synthetic-struct-claim-bad'), options);
+    expect(report.results.map((r) => [r.constraint, r.status])).toEqual([
+      ['CT-STRUCT-1', 'pass'],
+      ['CT-STRUCT-2', 'pass'],
+      ['CT-STRUCT-3', 'pass'],
+      ['CT-STRUCT-4', 'pass'],
+      ['CT-STRUCT-5', 'pass'],
+      ['CT-STRUCT-6', 'pass'],
+      ['CT-STRUCT-7', 'fail'],
+    ]);
+    const failures = report.results.flatMap((r) =>
+      (r.failures ?? []).map((f) => [f.fact, f.actual, f.clauses]),
+    );
+    expect(failures).toEqual([
+      [
+        'struct.contentItems.notNamedByParentTree',
+        2,
+        ['R-14.7.5.4-7', 'R-14.7.5.4-8', 'R-14.7.5.4-19'],
+      ],
+    ]);
+  });
+
+  it('/Pg が無くてページの決まらない内容項目は、CT-STRUCT-7 では違反にしない', async () => {
+    // synthetic-struct-pg-bad は /Pg の無い内容項目を 3 つ持つ。親ツリーは構造木と合っている
+    const report = await checkFile(fixture('synthetic-struct-pg-bad'), options);
+    expect(report.results.find((r) => r.constraint === 'CT-STRUCT-7')?.status).toBe('pass');
   });
 });
 

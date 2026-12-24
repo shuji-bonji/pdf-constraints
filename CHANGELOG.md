@@ -4,6 +4,37 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **CT-STRUCT-7: a structure element that holds a content item in `/K` is the element the
+  structural parent tree names for that MCID** (ISO 32000-2 §14.7.5.4, R-14.7.5.4-7, -8, -19;
+  pdf-verify-mcp#85).
+  - For every MCID in a structure element's `/K` (an integer, or a marked-content reference), the
+    content stream is found (`/Stm`, else the `/Pg` of the reference, else the `/Pg` of the
+    element), its `/StructParents` key is looked up in the parent tree, and the array element at
+    index MCID is compared with the structure element. It is counted in the same walk as
+    CT-STRUCT-5 and CT-STRUCT-6.
+  - **No clause forbids two structure elements from holding the same MCID in so many words.** The
+    constraint is derived: the array element at index MCID "shall" be the parent structure
+    element of that sequence, and one array position holds one reference, so a second element
+    that claims the same MCID cannot satisfy it. The failure carries this as a note.
+  - New facts `struct.contentItems.notNamedByParentTree` (judged), and
+    `struct.contentItems.compared` and `struct.contentItems.notCompared` (observations).
+- **What it now detects:** several structure elements that hold the same MCID of the same content
+  stream (S1000D Issue 4.2 has 3,030 such content items on pages 824, 1784 and 1199, where a list
+  subtree is written once per item); a parent tree array that names another element.
+- **What it still does not detect:** the other direction (an array element that names a structure
+  element whose `/K` does not hold that MCID); whether the MCID exists in the content stream;
+  object references (`/StructParent`). A content item that cannot be compared is not a failure:
+  the element is a direct object, no `/Pg` decides the page (CT-STRUCT-5, -6), the content stream
+  has no `/StructParents`, the key is not in the parent tree (CT-STRUCT-1) or its value is not an
+  array.
+- New specimen `synthetic-struct-claim-bad`. `synthetic-struct-pg-good` and
+  `synthetic-struct-pg-bad` were rebuilt: in 0.10.0 two of their elements held MCID 2 of page 1,
+  a mistake in the generator that CT-STRUCT-7 would have reported. Their CT-STRUCT-5 and
+  CT-STRUCT-6 results are the same.
+- **Not confirmed yet:** the corpus has not been run with CT-STRUCT-7.
+
 ### Changed
 
 - **The clause ids of CT-STRUCT-5 and CT-STRUCT-6 are now confirmed against the specification**
@@ -23,7 +54,7 @@ All notable changes to this project will be documented in this file.
   `synthetic-struct-pg-bad`. No other row changes.
 - **What CT-STRUCT-5 and CT-STRUCT-6 do not detect, found on S1000D Issue 4.2:** several
   structure elements that hold the same MCID of the same page in `/K`. Every such element has
-  its own `/Pg`, so both constraints pass (pdf-verify-mcp#85).
+  its own `/Pg`, so both constraints pass. CT-STRUCT-7 above is for this form.
 
 ## [0.10.0] - 2026-12-22
 
