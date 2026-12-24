@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.11.0] - 2026-12-24
 
 ### Added
 
@@ -33,7 +33,21 @@ All notable changes to this project will be documented in this file.
   `synthetic-struct-pg-bad` were rebuilt: in 0.10.0 two of their elements held MCID 2 of page 1,
   a mistake in the generator that CT-STRUCT-7 would have reported. Their CT-STRUCT-5 and
   CT-STRUCT-6 results are the same.
-- **Not confirmed yet:** the corpus has not been run with CT-STRUCT-7.
+- **Measured (2026-12-24), 0.10.0 against this change:**
+  - Corpus, 2,936 specimens (fixtures 22, veraPDF-corpus 2,907, pdf20examples 7): the only new
+    rows are CT-STRUCT-7 (pass 594, fail 2, not_applicable 2,338, needs_external_fact 2); no
+    other row changes. The failures are `synthetic-struct-claim-bad` and veraPDF-corpus
+    `PDF_UA-1/7.20 XObjects/7.20-t02-fail-a` (three `Figure` elements hold MCID 0 of one form
+    XObject through `/Stm`; the parent tree names one). No specimen named "pass" fails. 2,104
+    content items were compared and 25 could not be (20 on pages without `/StructParents`).
+  - S1000D Issue 4.2: CT-STRUCT-7 fails with 3,028 (626 on page 824 and 2,402 on page 1784);
+    the 2 on page 1199 are not compared, the page having no `/StructParents`. The
+    logical-structure domain takes about 30 ms longer (1.13 s against 1.10 s).
+  - Not seen in any specimen, so not confirmed on real files: a parent tree array shorter than
+    the MCID, an array element that is null or a direct value, a `/Pg` that is not a page.
+- **A pass can mean that nothing was compared.** When the `/StructParents` keys are not in the
+  parent tree, every content item is "not compared" and CT-STRUCT-7 passes; CT-STRUCT-1 is the
+  constraint that fails for such a file.
 
 ### Changed
 
