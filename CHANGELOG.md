@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.2] - 2026-12-26
+
+### Changed
+
+- Dependencies: `@normativepdf/recover` 0.2.3 → 0.3.0 (normativepdf stays at 0.15.0). recover
+  0.3.0 adds `afterEof` to `DocumentScope` — the bytes and `N G obj` found after the `%%EOF`
+  that follows the last `startxref` (pdf-reader-mcp#151). What this package returns does not
+  change: `scope` in a report still carries the same eleven items, and `afterEof` is not among
+  them. recover 0.3.0 was compared with 0.2.3 on normativepdf's corpus (2,914 files): the
+  cross-reference table, the trailer and every other `scope` item are the same in every file.
+- Why now: pdf-verify-mcp moves to recover 0.3.0 to read `afterEof`. With this package pinned to
+  0.2.3, pdf-verify-mcp would carry two copies of recover.
+
 ## [0.11.1] - 2026-12-24
 
 ### Changed
