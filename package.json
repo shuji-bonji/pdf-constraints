@@ -55,7 +55,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@normativepdf/recover": "0.2.3",
+    "@normativepdf/recover": "0.3.0",
     "normativepdf": "0.15.0"
   },
   "devDependencies": {
